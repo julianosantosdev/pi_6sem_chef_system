@@ -1,4 +1,5 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'pedido_card.dart';
@@ -49,8 +50,7 @@ class _PedidosTelaState extends State<PedidosTela> {
     if (destino == StatusPedido.cancelado && !await _confirmarCancelamento(pedido)) return;
     final erro = await _controller.alterarStatus(pedido, destino);
     if (erro != null && mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(erro), backgroundColor: Theme.of(context).colorScheme.error));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(erro), backgroundColor: ChefCores.perigo));
     }
   }
 
@@ -61,9 +61,13 @@ class _PedidosTelaState extends State<PedidosTela> {
         title: Text('Cancelar pedido #${pedido.id}?'),
         content: Text('O pedido da mesa ${pedido.mesa.numero} será cancelado e os itens voltam ao estoque.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Voltar')),
+          TextButton(
+            style: ChefBotoes.neutro,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Voltar'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: ChefBotoes.perigoCheio,
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Cancelar pedido'),
           ),
@@ -83,14 +87,15 @@ class _PedidosTelaState extends State<PedidosTela> {
           length: 3,
           child: Scaffold(
             appBar: AppBar(
-              title: const Text('Cozinha'),
+              title: const TituloComLogo('Cozinha'),
+              flexibleSpace: const GradienteVinho(),
               actions: [
                 if (c.atualizadoEm != null)
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: Text(
                       'Atualizado ${horaMinuto(c.atualizadoEm!)}',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
                     ),
                   ),
                 IconButton(tooltip: 'Atualizar', icon: const Icon(Icons.refresh), onPressed: c.atualizar),
@@ -125,13 +130,17 @@ class _PedidosTelaState extends State<PedidosTela> {
     );
   }
 
+  /// Aba com contador no canto superior do texto (como notificação),
+  /// para não roubar largura do rótulo em telas estreitas.
   Tab _aba(String texto, int? quantidade) => Tab(
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(texto, overflow: TextOverflow.ellipsis, softWrap: false)),
-        if (quantidade != null && quantidade > 0) ...[const SizedBox(width: 8), Badge(label: Text('$quantidade'))],
-      ],
+    child: Badge(
+      isLabelVisible: quantidade != null && quantidade > 0,
+      label: Text('${quantidade ?? 0}'),
+      offset: const Offset(14, -6),
+      // Badge branco: o vermelho padrão some sobre a barra vinho.
+      backgroundColor: Colors.white,
+      textColor: ChefCores.vinho,
+      child: Text(texto, overflow: TextOverflow.ellipsis, softWrap: false),
     ),
   );
 
@@ -144,7 +153,9 @@ class _PedidosTelaState extends State<PedidosTela> {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(48),
-                  child: Center(child: Text(vazio)),
+                  child: Center(
+                    child: Text(vazio, style: const TextStyle(color: ChefCores.textoSecundario)),
+                  ),
                 ),
               ],
             )
@@ -174,17 +185,16 @@ class _BannerErro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
     return Material(
-      color: cores.errorContainer,
+      color: ChefCores.perigo.withValues(alpha: 0.1),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            Icon(Icons.cloud_off, color: cores.onErrorContainer),
+            const Icon(Icons.cloud_off, color: ChefCores.perigo),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(mensagem, style: TextStyle(color: cores.onErrorContainer)),
+              child: Text(mensagem, style: const TextStyle(color: ChefCores.perigo)),
             ),
             TextButton(onPressed: onTentar, child: const Text('Tentar de novo')),
           ],

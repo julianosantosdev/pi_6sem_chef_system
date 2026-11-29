@@ -29,6 +29,8 @@ Para o celular físico acessar a API, a porta no `compose.yaml` da API tem que s
 - `lib/pedidos/pedido_card.dart` desenha o card de cada pedido.
 - Models e o cliente HTTP ficam em [`packages/chef_core`](../../packages/chef_core).
 
+O visual (cores, fonte, botões) vem do tema compartilhado em [`packages/chef_ui`](../../packages/chef_ui).
+
 ## Testes
 
 ```bash

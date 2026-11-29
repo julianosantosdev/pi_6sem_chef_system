@@ -1,4 +1,5 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 String horaMinuto(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -27,7 +28,12 @@ class PedidoCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
+      clipBehavior: Clip.antiAlias,
+      // Faixa colorida à esquerda: identifica o status de longe.
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: pedido.status.cor, width: 5)),
+        ),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,9 +49,9 @@ class PedidoCard extends StatelessWidget {
                     children: [
                       Text(
                         'Mesa ${pedido.mesa.numero}',
-                        style: textos.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                        style: textos.headlineSmall?.copyWith(fontWeight: FontWeight.bold, color: ChefCores.vinho),
                       ),
-                      _StatusChip(status: pedido.status),
+                      ChipStatus(status: pedido.status),
                     ],
                   ),
                 ),
@@ -53,13 +59,13 @@ class PedidoCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('#${pedido.id}', style: textos.labelLarge),
+                    Text('#${pedido.id}', style: textos.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
                     if (criado != null)
                       Text(
                         pedido.status.finalizado
                             ? horaMinuto(criado)
                             : '${horaMinuto(criado)} · ${_tempoDecorrido(criado)}',
-                        style: textos.bodySmall,
+                        style: textos.bodySmall?.copyWith(color: ChefCores.textoSecundario),
                       ),
                   ],
                 ),
@@ -104,7 +110,6 @@ class _Acoes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final proximo = pedido.status.proximo;
-    final erro = Theme.of(context).colorScheme.error;
     // Wrap: em tela estreita o botão principal desce para a linha de baixo.
     // SizedBox com largura total: senão o Wrap encolhe e o alinhamento à direita não acontece.
     return SizedBox(
@@ -121,7 +126,7 @@ class _Acoes extends StatelessWidget {
               child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
             ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: erro),
+            style: ChefBotoes.perigo,
             onPressed: alterando ? null : () => onAlterar(StatusPedido.cancelado),
             child: const Text('Cancelar'),
           ),
@@ -133,28 +138,6 @@ class _Acoes extends StatelessWidget {
             ),
         ],
       ),
-    );
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-
-  final StatusPedido status;
-
-  @override
-  Widget build(BuildContext context) {
-    final cores = Theme.of(context).colorScheme;
-    final (fundo, texto) = switch (status) {
-      StatusPedido.aberto => (cores.tertiaryContainer, cores.onTertiaryContainer),
-      StatusPedido.preparando => (cores.primaryContainer, cores.onPrimaryContainer),
-      StatusPedido.concluido => (cores.secondaryContainer, cores.onSecondaryContainer),
-      StatusPedido.cancelado => (cores.errorContainer, cores.onErrorContainer),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: fundo, borderRadius: BorderRadius.circular(12)),
-      child: Text(status.rotulo, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: texto)),
     );
   }
 }

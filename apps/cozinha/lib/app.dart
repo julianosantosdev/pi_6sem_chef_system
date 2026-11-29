@@ -1,4 +1,5 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'pedidos/pedidos_tela.dart';
@@ -14,12 +15,10 @@ class CozinhaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ChefSystem · Cozinha',
+      title: 'Cheff System · Cozinha',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepOrange)),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepOrange, brightness: Brightness.dark),
-      ),
+      theme: ChefTema.claro(),
+      themeMode: ThemeMode.light,
       home: PedidosTela(api: api, intervaloAtualizacao: intervaloAtualizacao),
     );
   }

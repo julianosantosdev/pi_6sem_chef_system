@@ -53,10 +53,12 @@ Future<ApiFalsa> abrirApp(WidgetTester tester, void Function(ApiFalsa api) prepa
   telaDeCelular(tester);
   final falsa = ApiFalsa();
   preparar(falsa);
-  await tester.pumpWidget(CozinhaApp(
-    api: ChefApi(baseUrl: 'http://api', client: falsa.client),
-    intervaloAtualizacao: const Duration(seconds: 5),
-  ));
+  await tester.pumpWidget(
+    CozinhaApp(
+      api: ChefApi(baseUrl: 'http://api', client: falsa.client),
+      intervaloAtualizacao: const Duration(seconds: 5),
+    ),
+  );
   await tester.pumpAndSettle();
   return falsa;
 }
@@ -129,12 +131,14 @@ void main() {
   });
 
   testWidgets('mostra erro quando a API não responde', (tester) async {
-    await tester.pumpWidget(CozinhaApp(
-      api: ChefApi(
-        baseUrl: 'http://api',
-        client: MockClient((_) async => throw http.ClientException('Connection refused')),
+    await tester.pumpWidget(
+      CozinhaApp(
+        api: ChefApi(
+          baseUrl: 'http://api',
+          client: MockClient((_) async => throw http.ClientException('Connection refused')),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Não foi possível conectar'), findsOneWidget);
