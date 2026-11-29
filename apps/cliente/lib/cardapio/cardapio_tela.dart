@@ -1,4 +1,5 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../carregando_ou_erro.dart';
@@ -46,14 +47,29 @@ class CardapioTela extends StatelessWidget {
               child: RefreshIndicator(
                 onRefresh: cardapio.carregar,
                 child: ListView(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                   children: [
                     for (final (categoria, produtos) in cardapio.porCategoria) ...[
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-                        child: Text(categoria, style: Theme.of(context).textTheme.titleMedium),
+                        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+                        child: Text(
+                          categoria,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: ChefCores.vinho, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                      for (final p in produtos) _ProdutoTile(produto: p, carrinho: carrinho),
+                      Card(
+                        margin: EdgeInsets.zero,
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            for (final (i, p) in produtos.indexed) ...[
+                              if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                              _ProdutoTile(produto: p, carrinho: carrinho),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -71,7 +87,10 @@ class CardapioTela extends StatelessWidget {
                       children: [
                         Expanded(child: Text('Ver pedido (${carrinho.totalItens})', overflow: TextOverflow.ellipsis)),
                         const SizedBox(width: 8),
-                        Text(formatarCentavos(carrinho.totalCentavos)),
+                        Text(
+                          formatarCentavos(carrinho.totalCentavos),
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
                       ],
                     ),
                   ),
@@ -95,8 +114,11 @@ class _ProdutoTile extends StatelessWidget {
     final esgotado = produto.quantidade <= 0;
     return ListTile(
       enabled: !esgotado,
-      title: Text(produto.nome),
-      subtitle: Text(esgotado ? 'Esgotado' : formatarCentavos(produto.precoCentavos)),
+      title: Text(produto.nome, style: const TextStyle(fontWeight: FontWeight.w500)),
+      subtitle: Text(
+        esgotado ? 'Esgotado' : formatarCentavos(produto.precoCentavos),
+        style: TextStyle(color: esgotado ? ChefCores.perigo : ChefCores.dinheiro, fontWeight: FontWeight.w600),
+      ),
       trailing: esgotado ? null : SeletorQuantidade(produto: produto, carrinho: carrinho),
     );
   }

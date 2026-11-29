@@ -3,7 +3,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- usesCleartextTraffic: a API local roda em http (sem TLS). Remover se a API passar a usar https. -->
     <application
-        android:label="ChefSystem"
+        android:label="Cheff System"
         android:usesCleartextTraffic="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

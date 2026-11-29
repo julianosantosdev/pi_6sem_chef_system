@@ -1,3 +1,4 @@
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Estado de carregamento inicial de uma tela: indicador de progresso ou erro com "Tentar de novo".
@@ -16,7 +17,7 @@ class CarregandoOuErro extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.cloud_off, size: 48, color: Theme.of(context).colorScheme.error),
+            const Icon(Icons.cloud_off, size: 48, color: ChefCores.perigo),
             const SizedBox(height: 16),
             Text(erro!, textAlign: TextAlign.center),
             const SizedBox(height: 16),

@@ -1,20 +1,23 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ambiente.dart';
 import '../cardapio/cardapio_controller.dart';
 import '../cardapio/cardapio_tela.dart';
 import '../cardapio/carrinho.dart';
 import '../pedidos/etapa_pedido.dart';
 import '../pedidos/pedidos_mesa_controller.dart';
 import '../pedidos/pedidos_mesa_tela.dart';
+import 'escolher_mesa_tela.dart';
+import 'modo_atendente.dart';
 
 /// Tela principal da mesa: abas Cardápio e Meus pedidos.
 class MesaHome extends StatefulWidget {
-  const MesaHome({super.key, required this.api, required this.mesa, required this.intervaloAtualizacao});
+  const MesaHome({super.key, required this.ambiente, required this.mesa});
 
-  final ChefApi api;
+  final Ambiente ambiente;
   final Mesa mesa;
-  final Duration intervaloAtualizacao;
 
   @override
   State<MesaHome> createState() => _MesaHomeState();
@@ -22,12 +25,13 @@ class MesaHome extends StatefulWidget {
 
 class _MesaHomeState extends State<MesaHome> {
   final _carrinho = Carrinho();
-  late final _cardapio = CardapioController(widget.api, _carrinho)..carregar();
+  late final _cardapio = CardapioController(widget.ambiente.api, _carrinho)..carregar();
   late final _pedidos = PedidosMesaController(
-    widget.api,
+    widget.ambiente.api,
     widget.mesa,
-    intervalo: widget.intervaloAtualizacao,
+    intervalo: widget.ambiente.intervaloAtualizacao,
     aoMudarStatus: _avisarMudanca,
+    ultimoPedidoEncerrado: widget.ambiente.config.ultimoPedidoEncerrado(widget.mesa.id),
   )..iniciar();
 
   int _aba = 0;
@@ -67,26 +71,80 @@ class _MesaHomeState extends State<MesaHome> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pedido #${pedido.id} enviado para a cozinha!')));
   }
 
+  Future<void> _modoAtendente() async {
+    final acao = await abrirModoAtendente(context, pin: widget.ambiente.pinAtendente, mesa: widget.mesa);
+    switch (acao) {
+      case AcaoAtendente.encerrarAtendimento:
+        await _encerrarAtendimento();
+      case AcaoAtendente.trocarMesa:
+        await _trocarMesa();
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _encerrarAtendimento() async {
+    await _pedidos.atualizar(); // garante que nenhum pedido recente fique de fora
+    if (!mounted) return;
+    final pendentes = _pedidos.emAndamento.length;
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Encerrar atendimento da mesa ${widget.mesa.numero}?'),
+        content: Text(
+          pendentes == 0
+              ? 'Os pedidos deste atendimento deixam de aparecer neste aparelho. '
+                    'Eles continuam registrados no sistema.'
+              : 'Ainda há $pendentes pedido(s) em andamento na cozinha. '
+                    'Eles continuam sendo preparados, mas deixam de aparecer aqui.',
+        ),
+        actions: [
+          TextButton(
+            style: ChefBotoes.neutro,
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Voltar'),
+          ),
+          FilledButton(
+            style: pendentes == 0 ? null : ChefBotoes.perigoCheio,
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Encerrar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+
+    final ultimo = _pedidos.ultimoPedidoId;
+    await widget.ambiente.config.encerrarAtendimento(widget.mesa.id, ultimoPedidoId: ultimo);
+    _pedidos.encerrarAtendimento(ultimo);
+    _carrinho.limpar();
+    if (!mounted) return;
+    setState(() => _aba = 0);
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Atendimento encerrado. Mesa pronta para os próximos clientes.')));
+  }
+
+  Future<void> _trocarMesa() async {
+    await widget.ambiente.config.esquecerMesa();
+    if (!mounted) return;
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => EscolherMesaTela(ambiente: widget.ambiente)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        // Sem seta de voltar: "Trocar mesa" já faz isso e deixa a ação explícita.
         automaticallyImplyLeading: false,
-        title: Text('Mesa ${widget.mesa.numero}'),
-        actions: [
-          TextButton.icon(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.swap_horiz),
-            label: const Text('Trocar mesa'),
-          ),
-        ],
+        // Segurar o logo/título abre o modo atendente (PIN).
+        title: GestureDetector(onLongPress: _modoAtendente, child: TituloComLogo('Mesa ${widget.mesa.numero}')),
+        flexibleSpace: const GradienteVinho(),
       ),
       body: IndexedStack(
         index: _aba,
         children: [
           CardapioTela(
-            api: widget.api,
+            api: widget.ambiente.api,
             mesa: widget.mesa,
             cardapio: _cardapio,
             carrinho: _carrinho,

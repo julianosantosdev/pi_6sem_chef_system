@@ -13,12 +13,26 @@ dependencies:
   material_ui: ^1.1.0
   chef_core:
     path: ../../packages/chef_core
+  chef_ui:
+    path: ../../packages/chef_ui
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   http: ^1.6.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+# Ícone do app gerado a partir do logo: rode `dart run flutter_launcher_icons`
+# depois de trocar as imagens em icone/.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: icone/icone.png
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: icone/icone_frente.png
+  min_sdk_android: 21

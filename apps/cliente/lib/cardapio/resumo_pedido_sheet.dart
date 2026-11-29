@@ -1,4 +1,5 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'cardapio_controller.dart';
@@ -63,7 +64,10 @@ class _ResumoPedidoSheetState extends State<ResumoPedidoSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Seu pedido · Mesa ${widget.mesa.numero}', style: textos.titleLarge),
+                Text(
+                  'Seu pedido · Mesa ${widget.mesa.numero}',
+                  style: textos.titleLarge?.copyWith(color: ChefCores.vinho, fontWeight: FontWeight.w600),
+                ),
                 const SizedBox(height: 8),
                 Flexible(
                   child: carrinho.vazio
@@ -89,12 +93,15 @@ class _ResumoPedidoSheetState extends State<ResumoPedidoSheet> {
                   children: [
                     Text('Total', style: textos.titleMedium),
                     const Spacer(),
-                    Text(formatarCentavos(carrinho.totalCentavos), style: textos.titleMedium),
+                    Text(
+                      formatarCentavos(carrinho.totalCentavos),
+                      style: textos.titleLarge?.copyWith(color: ChefCores.dinheiro, fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 if (_erro != null) ...[
                   const SizedBox(height: 12),
-                  Text(_erro!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(_erro!, style: const TextStyle(color: ChefCores.perigo)),
                 ],
                 const SizedBox(height: 16),
                 FilledButton.icon(

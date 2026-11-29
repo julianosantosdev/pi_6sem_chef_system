@@ -1,15 +1,18 @@
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_ui/chef_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ambiente.dart';
 import '../carregando_ou_erro.dart';
 import 'mesa_home.dart';
 
-/// Primeira tela: escolhe em qual mesa o aparelho está.
+/// Configuração do aparelho: escolhe em qual mesa ele fica.
+///
+/// Se o aparelho já tem uma mesa salva, abre direto nela.
 class EscolherMesaTela extends StatefulWidget {
-  const EscolherMesaTela({super.key, required this.api, required this.intervaloAtualizacao});
+  const EscolherMesaTela({super.key, required this.ambiente});
 
-  final ChefApi api;
-  final Duration intervaloAtualizacao;
+  final Ambiente ambiente;
 
   @override
   State<EscolherMesaTela> createState() => _EscolherMesaTelaState();
@@ -28,18 +31,28 @@ class _EscolherMesaTelaState extends State<EscolherMesaTela> {
   Future<void> _carregar() async {
     setState(() => _erro = null);
     try {
-      final mesas = await widget.api.listarMesas();
+      final mesas = await widget.ambiente.api.listarMesas();
       mesas.sort((a, b) => a.numero.compareTo(b.numero));
-      if (mounted) setState(() => _mesas = mesas);
+      if (!mounted) return;
+      final salva = widget.ambiente.config.mesaId;
+      final mesa = mesas.where((m) => m.id == salva).firstOrNull;
+      if (mesa != null) {
+        _abrir(mesa); // aparelho já configurado
+      } else {
+        setState(() => _mesas = mesas); // primeira vez (ou a mesa salva foi excluída)
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _erro = e.mensagem);
     }
   }
 
-  void _abrir(Mesa mesa) {
-    Navigator.of(context).push(
+  Future<void> _abrir(Mesa mesa) async {
+    await widget.ambiente.config.definirMesa(mesa.id);
+    if (!mounted) return;
+    // Substitui a tela: sem "voltar" para a escolha. Trocar de mesa é pelo modo atendente.
+    Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) => MesaHome(api: widget.api, mesa: mesa, intervaloAtualizacao: widget.intervaloAtualizacao),
+        builder: (_) => MesaHome(ambiente: widget.ambiente, mesa: mesa),
       ),
     );
   }
@@ -48,20 +61,36 @@ class _EscolherMesaTelaState extends State<EscolherMesaTela> {
   Widget build(BuildContext context) {
     final mesas = _mesas;
     return Scaffold(
-      appBar: AppBar(title: const Text('Escolha a mesa')),
+      appBar: AppBar(title: const TituloComLogo('Configurar aparelho'), flexibleSpace: const GradienteVinho()),
       body: mesas == null
           ? CarregandoOuErro(erro: _erro, onTentar: _carregar)
           : RefreshIndicator(
               onRefresh: _carregar,
-              child: GridView.builder(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 160,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                ),
-                itemCount: mesas.length,
-                itemBuilder: (context, i) => _MesaBotao(mesa: mesas[i], onTap: () => _abrir(mesas[i])),
+              child: CustomScrollView(
+                slivers: [
+                  const SliverPadding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        'Escolha a mesa em que este aparelho vai ficar. '
+                        'Depois, para trocar, segure o logo no topo da tela (modo atendente).',
+                        style: TextStyle(color: ChefCores.textoSecundario),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.all(16),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 160,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                      ),
+                      itemCount: mesas.length,
+                      itemBuilder: (context, i) => _MesaBotao(mesa: mesas[i], onTap: () => _abrir(mesas[i])),
+                    ),
+                  ),
+                ],
               ),
             ),
     );
@@ -84,9 +113,12 @@ class _MesaBotao extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Mesa', style: textos.labelLarge),
-            Text('${mesa.numero}', style: textos.displaySmall?.copyWith(fontWeight: FontWeight.bold)),
-            Text('${mesa.quantidade} lugares', style: textos.bodySmall),
+            Text('Mesa', style: textos.labelLarge?.copyWith(color: ChefCores.textoSecundario)),
+            Text(
+              '${mesa.numero}',
+              style: textos.displaySmall?.copyWith(fontWeight: FontWeight.bold, color: ChefCores.vinho),
+            ),
+            Text('${mesa.quantidade} lugares', style: textos.bodySmall?.copyWith(color: ChefCores.textoSecundario)),
           ],
         ),
       ),

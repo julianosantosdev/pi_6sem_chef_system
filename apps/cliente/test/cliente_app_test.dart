@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:chef_core/chef_core.dart';
+import 'package:chef_cliente/ambiente.dart';
 import 'package:chef_cliente/app.dart';
+import 'package:chef_cliente/mesa/config_mesa.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// API falsa em memória com o mesmo formato da API real.
 class ApiFalsa {
@@ -18,8 +21,7 @@ class ApiFalsa {
   final corposPost = <Object?>[];
   String? erroNoPost;
 
-  void mudarStatus(int id, String status) =>
-      pedidos.firstWhere((p) => p['id'] == id)['statusPedido'] = status;
+  void mudarStatus(int id, String status) => pedidos.firstWhere((p) => p['id'] == id)['statusPedido'] = status;
 
   late final client = MockClient((req) async {
     http.Response json(Object corpo, [int status = 200]) =>
@@ -72,14 +74,58 @@ class ApiFalsa {
   });
 }
 
-Future<ApiFalsa> abrirMesa(WidgetTester tester, {int mesa = 2}) async {
+const pin = '1234';
+
+/// Abre o app. Sem mesa salva no aparelho, toca na [mesa] para configurá-lo.
+/// [prefs] simula o que já estava salvo no aparelho.
+Future<ApiFalsa> abrirMesa(WidgetTester tester, {int mesa = 2, ApiFalsa? api, Map<String, Object>? prefs}) async {
   telaDeCelular(tester);
-  final api = ApiFalsa();
-  await tester.pumpWidget(ClienteApp(api: ChefApi(baseUrl: 'http://api', client: api.client)));
+  api ??= ApiFalsa();
+  if (prefs != null) SharedPreferences.setMockInitialValues(prefs);
+  final config = await ConfigMesa.carregar();
+  await tester.pumpWidget(
+    ClienteApp(
+      ambiente: Ambiente(
+        api: ChefApi(baseUrl: 'http://api', client: api.client),
+        config: config,
+        pinAtendente: pin,
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
-  await tester.tap(find.text('$mesa'));
-  await tester.pumpAndSettle();
+  if (config.mesaId == null) {
+    await tester.tap(find.text('$mesa'));
+    await tester.pumpAndSettle();
+  }
   return api;
+}
+
+/// Pedido já existente na API (de um atendimento anterior).
+void pedidoNaApi(ApiFalsa api, {required int id, required int mesa, String status = 'CONCLUIDO'}) {
+  api.pedidos.add({
+    'id': id,
+    'mesa': {'id': mesa, 'numero': mesa, 'quantidade': 4},
+    'statusPedido': status,
+    'criadoEm': DateTime.now().toUtc().toIso8601String(),
+    'recebidoCozinhaEm': DateTime.now().toUtc().toIso8601String(),
+    'itens': [
+      {'produtoId': 1, 'nome': 'Suco de laranja', 'quantidade': 1, 'precoUnitario': 12.0, 'subtotal': 12.0},
+    ],
+    'total': 12.0,
+  });
+}
+
+/// Segura o título, digita o PIN e escolhe a ação do modo atendente.
+Future<void> modoAtendente(WidgetTester tester, String acao, {String pinDigitado = pin}) async {
+  await tester.longPress(find.textContaining('Mesa ').first);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byType(TextField), pinDigitado);
+  await tester.tap(find.text('Entrar'));
+  await tester.pumpAndSettle();
+  if (pinDigitado == pin) {
+    await tester.tap(find.text(acao));
+    await tester.pumpAndSettle();
+  }
 }
 
 /// Celular pequeno: os testes falham se algum layout estourar a tela.
@@ -92,6 +138,8 @@ void telaDeCelular(WidgetTester tester) {
 Future<void> fecharApp(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('escolhe a mesa, monta o pedido e envia para a cozinha', (tester) async {
     final api = await abrirMesa(tester);
 
@@ -176,5 +224,88 @@ void main() {
     expect(find.text('Enviar para a cozinha'), findsOneWidget, reason: 'continua na revisão do pedido');
 
     await fecharApp(tester);
+  });
+
+  group('aparelho fixo na mesa', () {
+    testWidgets('lembra a mesa: reabre direto nela', (tester) async {
+      await abrirMesa(tester, prefs: {'mesa_id': 3});
+      expect(find.text('Mesa 3'), findsOneWidget);
+      expect(find.text('Configurar aparelho'), findsNothing);
+      await fecharApp(tester);
+    });
+
+    testWidgets('não há botão de trocar mesa à vista', (tester) async {
+      await abrirMesa(tester);
+      expect(find.text('Trocar mesa'), findsNothing);
+      await fecharApp(tester);
+    });
+
+    testWidgets('PIN errado não abre o modo atendente', (tester) async {
+      await abrirMesa(tester);
+      await modoAtendente(tester, 'Encerrar atendimento', pinDigitado: '0000');
+      expect(find.text('PIN incorreto'), findsOneWidget);
+      expect(find.text('Encerrar atendimento'), findsNothing);
+      await fecharApp(tester);
+    });
+
+    testWidgets('encerrar atendimento esconde os pedidos anteriores, mesmo após reiniciar', (tester) async {
+      final api = ApiFalsa();
+      pedidoNaApi(api, id: 1, mesa: 2);
+      pedidoNaApi(api, id: 2, mesa: 2);
+      await abrirMesa(tester, api: api);
+      await tester.tap(find.text('Meus pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #2'), findsOneWidget);
+
+      await modoAtendente(tester, 'Encerrar atendimento');
+      await tester.tap(find.text('Encerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Atendimento encerrado. Mesa pronta para os próximos clientes.'), findsOneWidget);
+
+      await tester.tap(find.text('Meus pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #1'), findsNothing);
+      expect(find.text('Pedido #2'), findsNothing);
+
+      // Um pedido novo (do próximo cliente) aparece normalmente.
+      pedidoNaApi(api, id: 3, mesa: 2, status: 'PREPARANDO');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #3'), findsOneWidget);
+
+      // Reiniciar o app não traz o atendimento antigo de volta.
+      await fecharApp(tester);
+      await abrirMesa(tester, api: api);
+      await tester.tap(find.text('Meus pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #3'), findsOneWidget);
+      expect(find.text('Pedido #2'), findsNothing);
+      await fecharApp(tester);
+    });
+
+    testWidgets('encerrar com pedido em andamento pede confirmação extra', (tester) async {
+      final api = ApiFalsa();
+      pedidoNaApi(api, id: 1, mesa: 2, status: 'PREPARANDO');
+      await abrirMesa(tester, api: api);
+      await modoAtendente(tester, 'Encerrar atendimento');
+      expect(find.textContaining('Ainda há 1 pedido(s) em andamento'), findsOneWidget);
+      await tester.tap(find.text('Voltar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Meus pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #1'), findsOneWidget, reason: 'cancelou o encerramento');
+      await fecharApp(tester);
+    });
+
+    testWidgets('trocar mesa volta para a configuração e esquece a mesa', (tester) async {
+      await abrirMesa(tester, mesa: 2);
+      await modoAtendente(tester, 'Trocar mesa');
+      expect(find.text('Configurar aparelho'), findsOneWidget);
+      await tester.tap(find.text('4'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mesa 4'), findsOneWidget);
+      expect((await SharedPreferences.getInstance()).getInt('mesa_id'), 4);
+      await fecharApp(tester);
+    });
   });
 }

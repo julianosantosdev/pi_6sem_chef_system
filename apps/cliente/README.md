@@ -4,7 +4,7 @@ App Android que fica na mesa. O cliente escolhe a mesa, monta o pedido pelo card
 
 ## Telas
 
-1. **Escolha a mesa**: lista vinda de `GET /mesas`.
+1. **Configurar aparelho**: escolhe a mesa (`GET /mesas`). Só aparece na primeira vez ou depois de "Trocar mesa".
 2. **Cardápio**: produtos de `GET /produtos` agrupados por categoria, com botões − / +. O app não deixa pedir mais do que o estoque.
 3. **Revisão do pedido** (painel que sobe da parte de baixo): mostra os itens e o total e envia com `POST /pedidos`. Se a API recusar (por exemplo, estoque insuficiente), a mensagem aparece ali mesmo e o cardápio é recarregado.
 4. **Meus pedidos**: `GET /pedidos?mesaId=` recarregado **a cada 5 s**, com uma linha do tempo:
@@ -12,11 +12,24 @@ App Android que fica na mesa. O cliente escolhe a mesa, monta o pedido pelo card
 
 "Enviado" e "Recebido" são o mesmo status `ABERTO` na API. O app distingue os dois por `recebidoCozinhaEm`, que a API preenche quando o pedido chega à cozinha pelo RabbitMQ.
 
+## Aparelho fixo na mesa
+
+Cada aparelho fica numa mesa. Na primeira vez, o atendente escolhe a mesa (tela **Configurar aparelho**). A partir daí, o app abre direto nela, mesmo depois de reiniciar.
+
+**Modo atendente:** segure o logo no topo da tela e digite o PIN. Ele tem duas opções:
+- **Encerrar atendimento:** quando os clientes vão embora. "Meus pedidos" passa a mostrar só os pedidos feitos depois disso. Os pedidos antigos continuam na API, para o backoffice. Se ainda houver pedido em andamento, o app avisa antes.
+- **Trocar mesa:** volta para a tela de configuração.
+
+Por dentro, o app guarda no aparelho (`shared_preferences`) a mesa e o número do último pedido de cada atendimento encerrado. Usamos o número do pedido, e não o horário, para não depender de o relógio do aparelho bater com o do servidor.
+
+O controle é por aparelho. Se dois aparelhos atenderem a mesma mesa, ou se os dados do app forem apagados, cada um terá sua própria visão. Para um controle central (caixa fechando a conta, mesa ocupada ou livre), seria preciso um conceito de "atendimento" na API.
+
 ## Rodar
 
 ```bash
 flutter run                                              # emulador (API em 10.0.2.2:8080)
 flutter run --dart-define=API_URL=http://IP_DO_PC:8080   # celular físico
+flutter run --dart-define=PIN_ATENDENTE=4321              # PIN do modo atendente (padrão: 1234)
 ```
 
 ## Código
@@ -32,6 +45,8 @@ flutter run --dart-define=API_URL=http://IP_DO_PC:8080   # celular físico
 | `lib/pedidos/pedidos_mesa_controller.dart` | Atualização periódica e detecção de mudança de status |
 | `lib/pedidos/etapa_pedido.dart` | Como o status aparece para o cliente |
 | `lib/pedidos/pedidos_mesa_tela.dart` | Cards com a linha do tempo |
+
+O visual (cores, fonte, botões) vem do tema compartilhado em [`packages/chef_ui`](../../packages/chef_ui).
 
 ## Testes
 

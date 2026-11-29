@@ -8,7 +8,13 @@ import 'package:material_ui/material_ui.dart';
 /// A cozinha muda o status pela API; como a API não envia eventos para o app,
 /// o app consulta `GET /pedidos?mesaId=` periodicamente.
 class PedidosMesaController extends ChangeNotifier {
-  PedidosMesaController(this._api, this.mesa, {this.intervalo = const Duration(seconds: 5), this.aoMudarStatus});
+  PedidosMesaController(
+    this._api,
+    this.mesa, {
+    this.intervalo = const Duration(seconds: 5),
+    this.aoMudarStatus,
+    int ultimoPedidoEncerrado = 0,
+  }) : _corte = ultimoPedidoEncerrado;
 
   final ChefApi _api;
   final Mesa mesa;
@@ -17,7 +23,11 @@ class PedidosMesaController extends ChangeNotifier {
   /// Chamado quando um pedido já conhecido muda de status.
   final void Function(Pedido pedido)? aoMudarStatus;
 
-  List<Pedido> _pedidos = const [];
+  /// Todos os pedidos da mesa na API, inclusive de atendimentos anteriores.
+  List<Pedido> _todos = const [];
+
+  /// Pedidos com id até aqui são de atendimentos já encerrados e não aparecem.
+  int _corte;
   bool _carregouUmaVez = false;
   bool _buscando = false;
   String? _erro;
@@ -28,9 +38,22 @@ class PedidosMesaController extends ChangeNotifier {
   /// é ignorada (resultado e erro) e não bloqueia as próximas.
   int _geracao = 0;
 
-  /// Pedidos do mais recente para o mais antigo (ordem da API).
-  List<Pedido> get pedidos => _pedidos;
-  List<Pedido> get emAndamento => _pedidos.where((p) => !p.status.finalizado).toList();
+  /// Pedidos do atendimento atual, do mais recente para o mais antigo (ordem da API).
+  List<Pedido> get pedidos => [
+    for (final p in _todos)
+      if (p.id > _corte) p,
+  ];
+
+  /// Maior id de pedido já visto para a mesa (marca o fim do atendimento ao encerrar).
+  int get ultimoPedidoId => _todos.fold(_corte, (maior, p) => p.id > maior ? p.id : maior);
+
+  /// Esconde todos os pedidos até [ultimoPedidoId] (atendimento encerrado).
+  void encerrarAtendimento(int ultimoPedidoId) {
+    _corte = ultimoPedidoId;
+    notifyListeners();
+  }
+
+  List<Pedido> get emAndamento => pedidos.where((p) => !p.status.finalizado).toList();
   bool get carregouUmaVez => _carregouUmaVez;
   String? get erro => _erro;
 
@@ -61,13 +84,13 @@ class PedidosMesaController extends ChangeNotifier {
       final lista = await _api.listarPedidos(mesaId: mesa.id);
       if (_descartado || geracao != _geracao) return;
       if (_carregouUmaVez) {
-        final anteriores = {for (final p in _pedidos) p.id: p.status};
-        for (final p in lista) {
+        final anteriores = {for (final p in _todos) p.id: p.status};
+        for (final p in lista.where((p) => p.id > _corte)) {
           final antes = anteriores[p.id];
           if (antes != null && antes != p.status) aoMudarStatus?.call(p);
         }
       }
-      _pedidos = lista;
+      _todos = lista;
       _erro = null;
       _carregouUmaVez = true;
     } on ApiException catch (e) {
@@ -81,7 +104,7 @@ class PedidosMesaController extends ChangeNotifier {
 
   /// Mostra o pedido recém-criado sem esperar a próxima atualização.
   void adicionar(Pedido pedido) {
-    _pedidos = [pedido, ..._pedidos.where((p) => p.id != pedido.id)];
+    _todos = [pedido, ..._todos.where((p) => p.id != pedido.id)];
     notifyListeners();
   }
 
