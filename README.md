@@ -16,13 +16,15 @@ Como a API não envia eventos para os apps, cada app consulta a API periodicamen
 
 ## Rodando
 
-Veja o README de cada app. Resumo:
+Por padrão, os apps usam a API publicada (`https://18.231.180.182/api/mobile`), definida em `lib/main.dart` de cada app.
 
 ```bash
 cd apps/cliente      # ou apps/cozinha
-flutter run                                              # emulador
-flutter run --dart-define=API_URL=http://IP_DO_PC:8080   # celular físico
+flutter run                                              # API publicada
+flutter run --dart-define=API_URL=http://10.0.2.2:8080   # API local (Docker) no emulador
 ```
+
+Veja o README de cada app para mais detalhes.
 
 ## Testes
 

@@ -17,6 +17,5 @@ class Ambiente {
   /// PIN do modo atendente (encerrar atendimento, trocar mesa).
   final String pinAtendente;
 
-  /// De quanto em quanto tempo os pedidos da mesa são recarregados da API.
   final Duration intervaloAtualizacao;
 }

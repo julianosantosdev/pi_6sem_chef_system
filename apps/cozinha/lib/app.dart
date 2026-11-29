@@ -9,7 +9,6 @@ class CozinhaApp extends StatelessWidget {
 
   final ChefApi api;
 
-  /// De quanto em quanto tempo a lista é recarregada da API.
   final Duration intervaloAtualizacao;
 
   @override

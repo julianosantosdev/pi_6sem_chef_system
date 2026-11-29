@@ -5,19 +5,24 @@ App Android da cozinha. Ele lista os pedidos que chegaram das mesas e muda o sta
 
 ## Rodar
 
-1. Suba a API (repositório da API): `docker compose up -d`.
-   O RabbitMQ precisa estar no ar. É por ele que o pedido chega à cozinha, e até isso acontecer o pedido não aparece aqui.
-2. Rode o app:
+Por padrão, o app usa a API publicada (`https://18.231.180.182/api/mobile`), definida em `lib/main.dart`:
+
+```bash
+flutter run
+```
+
+Para usar a API local, suba o Docker no repositório da API (`docker compose up -d`) e passe a URL:
 
 ```bash
 # Emulador Android (10.0.2.2 = localhost do PC)
-flutter run
+flutter run --dart-define=API_URL=http://10.0.2.2:8080
 
 # Celular físico na mesma rede: use o IP do PC
 flutter run --dart-define=API_URL=http://192.168.0.10:8080
 ```
 
-Para o celular físico acessar a API, a porta no `compose.yaml` da API tem que ser `"8080:8080"`, e não `"127.0.0.1:8080:8080"`.
+O RabbitMQ da API precisa estar no ar. É por ele que o pedido chega à cozinha, e até isso acontecer o pedido não aparece aqui.
+Para o celular físico acessar a API local, a porta no `compose.yaml` da API tem que ser `"8080:8080"`, e não `"127.0.0.1:8080:8080"`.
 
 ## Como funciona
 

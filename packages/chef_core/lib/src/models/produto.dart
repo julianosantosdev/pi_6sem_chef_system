@@ -25,6 +25,5 @@ class Produto {
   /// Quantidade em estoque.
   final int quantidade;
 
-  /// BEBIDA, ENTRADA, PRATO_PRINCIPAL, SOBREMESA ou OUTROS.
   final String categoria;
 }

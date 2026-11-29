@@ -22,15 +22,11 @@ class ChefApi {
   final Duration timeout;
   final http.Client _client;
 
-  // ---------- Mesas e produtos ----------
-
   Future<List<Mesa>> listarMesas() async =>
       _lista(await _get('mesas'), Mesa.fromJson);
 
   Future<List<Produto>> listarProdutos() async =>
       _lista(await _get('produtos'), Produto.fromJson);
-
-  // ---------- Pedidos (app do cliente) ----------
 
   Future<List<Pedido>> listarPedidos({int? mesaId}) async =>
       _lista(await _get('pedidos', {if (mesaId != null) 'mesaId': '$mesaId'}), Pedido.fromJson);
@@ -46,8 +42,6 @@ class ChefApi {
     return Pedido.fromJson(json as Map<String, dynamic>);
   }
 
-  // ---------- Cozinha ----------
-
   /// Pedidos que já chegaram à cozinha pelo RabbitMQ, do mais novo para o mais antigo.
   Future<List<Pedido>> listarPedidosCozinha() async =>
       _lista(await _get('cozinha/pedidos'), Pedido.fromJson);
@@ -58,8 +52,6 @@ class ChefApi {
   }
 
   void close() => _client.close();
-
-  // ---------- Infra ----------
 
   Future<Object?> _get(String caminho, [Map<String, String>? query]) {
     final uri = baseUrl.resolve(caminho).replace(queryParameters: query?.isEmpty ?? true ? null : query);

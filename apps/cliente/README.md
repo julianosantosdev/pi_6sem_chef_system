@@ -27,10 +27,14 @@ O controle é por aparelho. Se dois aparelhos atenderem a mesma mesa, ou se os d
 ## Rodar
 
 ```bash
-flutter run                                              # emulador (API em 10.0.2.2:8080)
-flutter run --dart-define=API_URL=http://IP_DO_PC:8080   # celular físico
+flutter run                                              # API publicada (padrão, em lib/main.dart)
+flutter run --dart-define=API_URL=http://10.0.2.2:8080   # API local (Docker) no emulador
+flutter run --dart-define=API_URL=http://IP_DO_PC:8080   # API local num celular físico
 flutter run --dart-define=PIN_ATENDENTE=4321              # PIN do modo atendente (padrão: 1234)
 ```
+
+A URL entra na compilação: depois de trocá-la, pare o app e rode `flutter run` de novo (hot reload não basta).
+Ao trocar de API, apague os dados do app (ou use "Trocar mesa"): a mesa e o corte salvos pertencem à API anterior.
 
 ## Código
 

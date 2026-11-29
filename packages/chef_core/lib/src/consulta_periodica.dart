@@ -34,7 +34,6 @@ class ConsultaPeriodica<T> {
   /// Muda a cada descarte; a consulta que começou com outro valor é ignorada.
   int _geracao = 0;
 
-  /// Se o ciclo automático está ligado.
   bool get rodando => _timer != null;
 
   /// Consulta agora e liga o ciclo automático.
