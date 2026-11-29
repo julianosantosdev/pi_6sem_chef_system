@@ -7,6 +7,7 @@ Tema visual do Cheff System, usado pelos apps **cliente** e **cozinha**. Segue a
 - `GradienteVinho`: o degradê do topo do web, para usar no `flexibleSpace` da AppBar.
 - `ChipStatus` e `StatusPedido.cor`: as cores de cada status de pedido.
 - `ChefBotoes`: estilos extras de botão (perigo, neutro).
+- `PausaEmSegundoPlano`: pausa a atualização automática enquanto o app está fora da tela.
 
 Para trocar uma cor nos dois apps, altere `lib/src/chef_cores.dart`.
 
