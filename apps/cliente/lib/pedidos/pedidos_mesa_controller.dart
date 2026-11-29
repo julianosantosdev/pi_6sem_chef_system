@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:chef_core/chef_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Pedidos da mesa, recarregados a cada [intervalo] para acompanhar o preparo.
 ///
-/// A cozinha muda o status pela API; como a API não envia eventos para o app,
-/// o app consulta `GET /pedidos?mesaId=` periodicamente.
+/// A cozinha muda o status pela API; o app acompanha consultando
+/// `GET /pedidos?mesaId=` com uma [ConsultaPeriodica].
 class PedidosMesaController extends ChangeNotifier {
   PedidosMesaController(
     this._api,
@@ -23,20 +21,20 @@ class PedidosMesaController extends ChangeNotifier {
   /// Chamado quando um pedido já conhecido muda de status.
   final void Function(Pedido pedido)? aoMudarStatus;
 
+  late final _consulta = ConsultaPeriodica<List<Pedido>>(
+    buscar: () => _api.listarPedidos(mesaId: mesa.id),
+    intervalo: intervalo,
+    aoReceber: _receber,
+    aoFalhar: _falhar,
+  );
+
   /// Todos os pedidos da mesa na API, inclusive de atendimentos anteriores.
   List<Pedido> _todos = const [];
 
   /// Pedidos com id até aqui são de atendimentos já encerrados e não aparecem.
   int _corte;
   bool _carregouUmaVez = false;
-  bool _buscando = false;
   String? _erro;
-  Timer? _timer;
-  bool _descartado = false;
-
-  /// Incrementado ao pausar; a requisição que ficou congelada em segundo plano
-  /// é ignorada (resultado e erro) e não bloqueia as próximas.
-  int _geracao = 0;
 
   /// Pedidos do atendimento atual, do mais recente para o mais antigo (ordem da API).
   List<Pedido> get pedidos => [
@@ -57,49 +55,28 @@ class PedidosMesaController extends ChangeNotifier {
   bool get carregouUmaVez => _carregouUmaVez;
   String? get erro => _erro;
 
-  void iniciar() {
-    atualizar();
-    _timer ??= Timer.periodic(intervalo, (_) => atualizar());
-  }
+  void iniciar() => _consulta.iniciar();
+  void pausar() => _consulta.pausar();
+  void retomar() => _consulta.retomar();
+  Future<void> atualizar() => _consulta.executar();
 
-  /// App saiu da tela: para de consultar a API. O Android congela o processo
-  /// em segundo plano, e uma requisição em andamento voltaria como timeout falso.
-  void pausar() {
-    _timer?.cancel();
-    _timer = null;
-    _geracao++;
-    _buscando = false;
-  }
-
-  /// App voltou para a tela: atualiza na hora e retoma o ciclo.
-  void retomar() {
-    if (_timer == null && !_descartado) iniciar();
-  }
-
-  Future<void> atualizar() async {
-    if (_buscando || _descartado) return;
-    _buscando = true;
-    final geracao = _geracao;
-    try {
-      final lista = await _api.listarPedidos(mesaId: mesa.id);
-      if (_descartado || geracao != _geracao) return;
-      if (_carregouUmaVez) {
-        final anteriores = {for (final p in _todos) p.id: p.status};
-        for (final p in lista.where((p) => p.id > _corte)) {
-          final antes = anteriores[p.id];
-          if (antes != null && antes != p.status) aoMudarStatus?.call(p);
-        }
+  void _receber(List<Pedido> lista) {
+    if (_carregouUmaVez) {
+      final anteriores = {for (final p in _todos) p.id: p.status};
+      for (final p in lista.where((p) => p.id > _corte)) {
+        final antes = anteriores[p.id];
+        if (antes != null && antes != p.status) aoMudarStatus?.call(p);
       }
-      _todos = lista;
-      _erro = null;
-      _carregouUmaVez = true;
-    } on ApiException catch (e) {
-      if (_descartado || geracao != _geracao) return;
-      _erro = e.mensagem;
-    } finally {
-      if (geracao == _geracao) _buscando = false;
-      if (!_descartado) notifyListeners();
     }
+    _todos = lista;
+    _erro = null;
+    _carregouUmaVez = true;
+    notifyListeners();
+  }
+
+  void _falhar(ApiException e) {
+    _erro = e.mensagem;
+    notifyListeners();
   }
 
   /// Mostra o pedido recém-criado sem esperar a próxima atualização.
@@ -110,8 +87,7 @@ class PedidosMesaController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _descartado = true;
-    _timer?.cancel();
+    _consulta.encerrar();
     super.dispose();
   }
 }

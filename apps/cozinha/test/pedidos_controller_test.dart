@@ -37,4 +37,47 @@ void main() {
 
     controller.dispose();
   });
+
+  test('conflito ao mudar status recarrega a lista com o estado real', () async {
+    var status = 'ABERTO';
+    final api = ChefApi(
+      baseUrl: 'http://api',
+      client: MockClient((req) async {
+        if (req.method == 'PATCH') {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({'status': 409, 'error': 'Conflito', 'message': 'Transição não permitida.'})),
+            409,
+          );
+        }
+        return http.Response(
+          jsonEncode([
+            {
+              'id': 1,
+              'mesa': {'id': 1, 'numero': 1, 'quantidade': 4},
+              'statusPedido': status,
+              'criadoEm': '2026-11-28T20:00:00Z',
+              'recebidoCozinhaEm': '2026-11-28T20:00:01Z',
+              'itens': <Object>[],
+              'total': 0,
+            },
+          ]),
+          200,
+        );
+      }),
+    );
+    final controller = PedidosController(api, intervalo: const Duration(hours: 1));
+    controller.iniciar();
+    await pumpEventQueue();
+    expect(controller.novos, hasLength(1));
+
+    status = 'PREPARANDO'; // outro aparelho iniciou o preparo antes
+    final erro = await controller.alterarStatus(controller.novos.single, StatusPedido.preparando);
+    await pumpEventQueue();
+
+    expect(erro, 'Transição não permitida.');
+    expect(controller.novos, isEmpty);
+    expect(controller.emPreparo, hasLength(1), reason: 'a recarga depois do 409 não foi descartada');
+
+    controller.dispose();
+  });
 }

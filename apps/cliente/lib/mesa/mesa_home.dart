@@ -36,18 +36,8 @@ class _MesaHomeState extends State<MesaHome> {
 
   int _aba = 0;
 
-  /// Pausa a atualização automática enquanto o app está fora da tela.
-  late final _ciclo = AppLifecycleListener(onHide: _pedidos.pausar, onShow: _pedidos.retomar);
-
-  @override
-  void initState() {
-    super.initState();
-    _ciclo; // cria o listener
-  }
-
   @override
   void dispose() {
-    _ciclo.dispose();
     _pedidos.dispose();
     _cardapio.dispose();
     _carrinho.dispose();
@@ -133,6 +123,14 @@ class _MesaHomeState extends State<MesaHome> {
 
   @override
   Widget build(BuildContext context) {
+    return PausaEmSegundoPlano(
+      pausar: _pedidos.pausar,
+      retomar: _pedidos.retomar,
+      child: _conteudo(context),
+    );
+  }
+
+  Widget _conteudo(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,

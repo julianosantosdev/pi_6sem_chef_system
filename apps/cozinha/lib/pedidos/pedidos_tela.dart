@@ -22,18 +22,8 @@ class _PedidosTelaState extends State<PedidosTela> {
     aoChegarPedidos: _avisarNovos,
   )..iniciar();
 
-  /// Pausa a atualização automática enquanto o app está fora da tela.
-  late final _ciclo = AppLifecycleListener(onHide: _controller.pausar, onShow: _controller.retomar);
-
-  @override
-  void initState() {
-    super.initState();
-    _ciclo; // cria o listener
-  }
-
   @override
   void dispose() {
-    _ciclo.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -79,54 +69,53 @@ class _PedidosTelaState extends State<PedidosTela> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final c = _controller;
-        return DefaultTabController(
-          length: 3,
-          child: Scaffold(
-            appBar: AppBar(
-              title: const TituloComLogo('Cozinha'),
-              flexibleSpace: const GradienteVinho(),
-              actions: [
-                if (c.atualizadoEm != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 4),
-                    child: Text(
-                      'Atualizado ${horaMinuto(c.atualizadoEm!)}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
-                    ),
-                  ),
-                IconButton(tooltip: 'Atualizar', icon: const Icon(Icons.refresh), onPressed: c.atualizar),
-              ],
-              bottom: TabBar(
-                tabs: [
-                  _aba('Novos', c.novos.length),
-                  _aba('Em preparo', c.emPreparo.length),
-                  _aba('Finalizados', null),
-                ],
-              ),
-            ),
-            body: Column(
-              children: [
-                if (c.erro != null) _BannerErro(mensagem: c.erro!, onTentar: c.atualizar),
-                Expanded(
-                  child: !c.carregouUmaVez
-                      ? Center(child: c.erro == null ? const CircularProgressIndicator() : null)
-                      : TabBarView(
-                          children: [
-                            _lista(c.novos, 'Nenhum pedido novo.'),
-                            _lista(c.emPreparo, 'Nenhum pedido em preparo.'),
-                            _lista(c.finalizados, 'Nenhum pedido finalizado.'),
-                          ],
-                        ),
+    return PausaEmSegundoPlano(
+      pausar: _controller.pausar,
+      retomar: _controller.retomar,
+      child: ListenableBuilder(listenable: _controller, builder: _conteudo),
+    );
+  }
+
+  Widget _conteudo(BuildContext context, Widget? _) {
+    final c = _controller;
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const TituloComLogo('Cozinha'),
+          flexibleSpace: const GradienteVinho(),
+          actions: [
+            if (c.atualizadoEm != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text(
+                  'Atualizado ${horaMinuto(c.atualizadoEm!)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
                 ),
-              ],
-            ),
+              ),
+            IconButton(tooltip: 'Atualizar', icon: const Icon(Icons.refresh), onPressed: c.atualizar),
+          ],
+          bottom: TabBar(
+            tabs: [_aba('Novos', c.novos.length), _aba('Em preparo', c.emPreparo.length), _aba('Finalizados', null)],
           ),
-        );
-      },
+        ),
+        body: Column(
+          children: [
+            if (c.erro != null) _BannerErro(mensagem: c.erro!, onTentar: c.atualizar),
+            Expanded(
+              child: !c.carregouUmaVez
+                  ? Center(child: c.erro == null ? const CircularProgressIndicator() : null)
+                  : TabBarView(
+                      children: [
+                        _lista(c.novos, 'Nenhum pedido novo.'),
+                        _lista(c.emPreparo, 'Nenhum pedido em preparo.'),
+                        _lista(c.finalizados, 'Nenhum pedido finalizado.'),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
