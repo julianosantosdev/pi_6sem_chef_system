@@ -6,9 +6,11 @@ App Android que fica na mesa. O cliente escolhe a mesa, monta o pedido pelo card
 
 1. **Configurar aparelho**: escolhe a mesa (`GET /mesas`). Só aparece na primeira vez ou depois de "Trocar mesa".
 2. **Cardápio**: produtos de `GET /produtos` agrupados por categoria, com botões − / +. O app não deixa pedir mais do que o estoque.
+   Categorias que o app não conhece (por exemplo, `SELF_SERVICE`) aparecem no fim, com o nome que vem da API.
 3. **Revisão do pedido** (painel que sobe da parte de baixo): mostra os itens e o total e envia com `POST /pedidos`. Se a API recusar (por exemplo, estoque insuficiente), a mensagem aparece ali mesmo e o cardápio é recarregado.
 4. **Meus pedidos**: `GET /pedidos?mesaId=` recarregado **a cada 5 s**, com uma linha do tempo:
    **Enviado → Recebido → Em preparo → Pronto**. Quando a cozinha muda o status, aparece um aviso.
+   A atualização automática pausa enquanto o app está fora da tela. Também dá para puxar a lista para baixo para atualizar na hora.
 
 "Enviado" e "Recebido" são o mesmo status `ABERTO` na API. O app distingue os dois por `recebidoCozinhaEm`, que a API preenche quando o pedido chega à cozinha pelo RabbitMQ.
 
@@ -40,7 +42,13 @@ Ao trocar de API, apague os dados do app (ou use "Trocar mesa"): a mesa e o cort
 
 | Arquivo | Papel |
 |---|---|
-| `lib/mesa/escolher_mesa_tela.dart` | Escolha da mesa |
+| `lib/main.dart` | URL da API e PIN; carrega a mesa salva e abre o app |
+| `lib/ambiente.dart` | Dependências compartilhadas (API, mesa salva, PIN, intervalo de 5 s) |
+| `lib/app.dart` | `MaterialApp` com o tema; a primeira tela é a escolha da mesa |
+| `lib/carregando_ou_erro.dart` | Indicador de carregamento ou erro com "Tentar de novo" |
+| `lib/mesa/config_mesa.dart` | O que fica salvo no aparelho: mesa e corte do atendimento |
+| `lib/mesa/escolher_mesa_tela.dart` | Escolha da mesa; se já houver mesa salva, vai direto para ela |
+| `lib/mesa/modo_atendente.dart` | PIN e opções do atendente |
 | `lib/mesa/mesa_home.dart` | Abas Cardápio / Meus pedidos; é dono dos controllers |
 | `lib/cardapio/carrinho.dart` | Itens escolhidos (produto → quantidade) |
 | `lib/cardapio/cardapio_controller.dart` | Carrega os produtos e agrupa por categoria |

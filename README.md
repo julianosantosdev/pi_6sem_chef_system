@@ -24,6 +24,8 @@ flutter run                                              # API publicada
 flutter run --dart-define=API_URL=http://10.0.2.2:8080   # API local (Docker) no emulador
 ```
 
+Para o app esquecer a mesa salva e começar do zero: `adb shell pm clear br.edu.fatec.araras.chef_cliente`.
+
 Veja o README de cada app para mais detalhes.
 
 ## Testes
